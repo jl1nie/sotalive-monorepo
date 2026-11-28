@@ -11,8 +11,8 @@ sotaapp2 の管理画面(山頂ごとの POTA 判定の見直し。`../sotaapp2/
 | ② 候補の公園と、近さの診断 | `review_data.py`・`triage.py`・`heur.py` | `data.json`・`triage.json`・`heur.json` | 同上 |
 | ③ 組の分類(答え・理由) | `review2_data.py` | `data2.json` | 同上(規則は `jaffpota/summit_pairs.py` に移し、テストで同値を確かめてある) |
 | ④ **推定の CSV・下地の地図・目視の答え** | `python -m jaffpota.summit_export` | `summit_pota.csv`・`summit_maps.jsonl`・`verdicts.json` | この repo |
-| ⑤ sotaapp2 に入れる | 管理画面か `curl` | — | — |
-| ⑥ 目視を移す(1 回だけ) | `python -m jaffpota.migrate_verdicts` | — | この repo |
+| ⑤ sotaapp2 に入れる | 管理画面(「山頂の地図」ページ)のアップロード | — | — |
+| ⑥ 目視を移す(済み。道具は消した) | — | — | — |
 | ⑦ 配信が旧と同じかを確かめる | `python -m jaffpota.verify_served` | — | この repo |
 
 ①〜③ は `explore/` のまま使います(この repo にはまだ移していません)。④〜⑦ がこの repo の道具です。
@@ -39,7 +39,7 @@ B=~/sotaapp2-backups/sota_pota_20261024
 uv run python -m jaffpota.summit_export \
   --parks out/v24/jaffpota-annotated-v24-full.json --munitable $B/jccjcg/munitable.csv \
   --n03 /path/to/N03-20250101.shp --zones $B/zones_all2 --data $B/data2.json \
-  --city-j-fixes $B/city_j_fixes.csv --db /path/to/sotaapp2.db --out $B/sotaapp_out7 \
+  --city-j-fixes $B/city_j_fixes.csv --db ~/sotaapp2-backups/sotaapp2_YYYYMMDD.db(本番の写し。⑤) --out $B/sotaapp_out8 \
   --saved $B/db_dump/verdicts2 --rereview $B/db_dump5/verdicts --manual $B/manual_fixes.csv \
   --park-version jaffpota-annotated-v24-full --muni-version N03-20250101 --jobs 12
 ```
@@ -62,65 +62,46 @@ uv run python -m jaffpota.summit_export \
 
 山頂の位置(小数 5 桁)、ゾーンの形、ゾーンにかかる市区町村の区域と候補の公園の区域(地図の窓で切ったもの)、候補の組のハッシュ(`r1-` + 16 桁)。窓の外の変更では変わらない。目視は、確定したときの `input_rev` を持ち、今の推定の `input_rev` と違えば要再確認になる。
 
-## ⑤〜⑦ をまとめて実行する
-
-```bash
-tools/jaffpota/scripts/load_summit_data.sh --base-url https://sotaapp2.sotalive.net \
-  --out ~/sotaapp2-backups/sota_pota_20261024/sotaapp_out7 --old ~/sotaapp2-backups/sota_pota_20261024/sotaapp_out6
-```
-
-- 本番では、接続先のホスト名の入力で確認します。そのあと、**Firebase のメールアドレスとパスワードを画面で尋ね**ます(パスワードは表示しません。環境変数は読みません)。端末から実行してください。
-- 順に、推定の取り込み → 地図の取り込み → 目視の移行(`--dry-run` のあと本実行)→ 配信の検証を実行します。各ステップで、応答の件数を `summary.json` と照合し、合わなければそこで止まります。
-- **配信の検証は、本番では標本**です(目視の山頂すべてと、無作為の 300 山頂を、2 並列で)。全山頂(約 1.4 万リクエスト)は、本番の小さなマシン(`shared-cpu-1x`、256 MB)に負荷がかかるので、手元のサーバーでだけ実行します。本番でも全山頂が要るときだけ `--full-verify` を付けます。
-- 止まったら、直してから `--from pota|maps|migrate|verify` で続きから実行できます(各ステップは何度実行しても同じ結果になります)。
-- 手元のサーバー(`localhost`・`127.0.0.1`。`ADMIN_DEV_EMAIL` 付きで起動)には、尋ねずに認証なしで実行します。
-- 実行する前に、DB のバックアップを取ってください(sotaapp2 の Deploy は自動で取ります)。
-
-以下は、スクリプトがしていることを、1 ステップずつ手で実行するときの手順です。
-
 ## ⑤ sotaapp2 に入れる
 
-管理者の認証が要ります。**順番は「推定の CSV を先に、地図を後に」**(逆だと、地図の下地の版が古い入力のままになり、`map_mismatch` が出る)。
+**管理画面**(`admin.sotalive.net`、Cloudflare Access の Google ログイン)の「山頂の地図」ページから、ファイルを渡します。API を直接呼ぶ手順(Firebase の Bearer)は、撤去したので使えません。Bearer だけの要求は 401 です。`fly ssh` で VM の中から呼んでも同じで、`ADMIN_DEV_EMAIL` はデバッグビルドでだけ効きます(本番の Docker イメージでは効きません)。
 
-`$TOKEN` は、Firebase のサインインで返る id_token(`Authorization` ヘッダー)です。手元のサーバーを `ADMIN_DEV_EMAIL` 付きで起動したときは要りません(`-H` を外す)。
+**順番は「推定の CSV を先に、地図を後に」**(逆だと、地図の下地の版が古い入力のままになり、`map_mismatch` が出る)。
 
-```bash
-OUT=$B/sotaapp_out7
-TOKEN=$(curl -si -X POST -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$SOTAAPP_EMAIL\",\"password\":\"$SOTAAPP_PASSWORD\"}" "$BASE/api/v2/auth/signin" \
-  | tr -d '\r' | awk -F': ' 'tolower($1)=="authorization"{print $2}')
-# 推定。mode=full は、ファイルにない山頂の推定・meta を消す(目視・確定・履歴・地図は消さない)
-curl -H "Authorization: Bearer $TOKEN" -F file=@$OUT/summit_pota.csv "$BASE/api/v2/sota/import/pota?mode=full"
-# 地図は .gz で送る(管理者のアップロードは 8 MB まで。生の jsonl は約 38 MB)
-gzip -k -c $OUT/summit_maps.jsonl > $OUT/summit_maps.jsonl.gz
-curl -H "Authorization: Bearer $TOKEN" -F file=@$OUT/summit_maps.jsonl.gz "$BASE/api/v2/sota/import/maps"
-```
+| 入れるもの | 管理画面の欄 | ファイル |
+|---|---|---|
+| 推定 | 「SOTA × POTA」(「全件」にチェックを入れると、ファイルにない山頂の推定・meta を消す。目視・確定・履歴・地図は消さない) | `summit_pota.csv` |
+| 地図 | 「Summit Maps」 | `summit_maps.jsonl.gz` |
 
-## ⑥ 目視を移す(1 回だけ)
+- 地図は `.gz` で渡します(管理者のアップロードは 8 MB まで。生の jsonl は約 38 MB、gz は約 4 MB)。`gzip -k -c summit_maps.jsonl > summit_maps.jsonl.gz`。
+- 画面に出る件数を、`summary.json` の `pairs`・`summits`(推定)、`maps`(地図)と照合します。
+- **取り込みの前に、DB の写しを取ります**(sotaapp2 の Deploy は自動で取ります)。本番の写しは、Fly の VM で整合した写しを作って取ります(WAL の取りこぼしを避けるため、`cp` でなく `.backup`)。
 
-推定の組と目視の組が一致していないと、確定の API が 400 にします。⑤ のあとに実行します。
+  ```bash
+  fly ssh console -C 'sqlite3 /data/sotaapp2.db ".backup /data/tmp_copy.db"'
+  fly ssh sftp get /data/tmp_copy.db ~/sotaapp2-backups/sotaapp2_YYYYMMDD.db
+  fly ssh console -C 'rm -f /data/tmp_copy.db'
+  ```
 
-```bash
-export SOTAAPP_EMAIL=... SOTAAPP_PASSWORD=...     # Firebase のサインイン(単独で実行するとき。スクリプトは画面で尋ねる)。表示もログもされない
-uv run python -m jaffpota.migrate_verdicts $B/sotaapp_out7/verdicts.json --base-url "$BASE" --dry-run
-uv run python -m jaffpota.migrate_verdicts $B/sotaapp_out7/verdicts.json --base-url "$BASE"
-```
+  これは ④ の `--db` にも使えます。**④ の `--db` は、本番の写しにします。** 古い写しだと、山頂の位置・一覧が違い、`input_rev` が変わって、確定済みの目視が全部「要再確認」になります(2026-11-29 に、10/18 の写しで書き出して差が出た。本番の写しで書き出すと、前回の出力と、変えたところだけの差になった)。
+- 出力が前回と意図どおりの差かは、前回の出力との比較で見ます。たとえば、出典の文言だけを変えたなら、`summit_pota.csv`・`verdicts.json` は前回とバイト単位で一致し、地図は `attribution` だけが違うはずです。
+- 地図の `attribution` だけを変えたときは、推定は入れ直さず、地図だけを入れます。
 
-- 先に、すべての山頂の組が一致することを確かめ、1 つでも合わなければ何も書かずに止まります。
-- 管理画面で人が確定した山頂(`note` が「判定表から移行」でない確定)は、上書きしません。問題として止まります。上書きしてよいときだけ `--overwrite-reviews` を付けます。
-- `--only JA/AC-006 ...` で山頂を絞れます。値を渡さなければエラーです。
-- 認証情報を送るので、接続先は `https://`(手元の `localhost`・`127.0.0.1` を除く)に限ります。
-- 確定者は、サインインした人。日時は実行した時刻。`note` は「判定表から移行」。元の記録の日時・UID は残りません。
-- すでに同じ答えで確定済みの山頂は飛ばすので、途中で止まっても、そのまま再実行できます。
-- 手元のサーバーを `ADMIN_DEV_EMAIL` 付きで起動したときは、環境変数なしで(認証なしで)呼べます。
+## ⑥ 目視を移す(済み)
+
+判定表の目視を、sotaapp2 に確定として移す 1 回だけの作業で、済んでいます。移行の道具(`jaffpota.migrate_verdicts`)は、Firebase のサインインで書き込んでいたので、Firebase の撤去のときに消しました(git の履歴に残っています)。目視の答えの正本は、今は sotaapp2 の DB(管理画面で見直し・確定)です。`verdicts.json` は、移行のときの記録で、今の取り込みには使いません。
 
 ## ⑦ 確かめる
+
+移行のとき(旧バッチ → 新)の比較です。出典の文言だけを変えた取り込みの確認は、⑤ の「前回の出力との比較」と、配信の地図の標本(`/summits/{code}/map` の `attribution`)で足ります。
 
 ```bash
 uv run python -m jaffpota.verify_served --old-csv $B/sotaapp_out6/summit_pota.csv \
   --old-maps $B/sotaapp_out6/summit_maps.jsonl.gz --verdicts $B/sotaapp_out7/verdicts.json --base-url "$BASE" \
   --sample 300 --workers 2     # 本番。手元のサーバーなら --sample を外して全山頂(--workers 8)
 ```
+
+認証は要りません(配信の API は公開です)。
 
 旧バッチの出力と、いま配信している答え(`/summits/{code}/pota`)・地図(`/summits/{code}/map`)を比べます。`--sample N` は、目視の山頂すべてと、残りから無作為に N 山頂です。差があれば、山頂ごとに表示して終了コード 1 で終わります。
 
