@@ -1,7 +1,7 @@
 """sotaapp2 の API を呼ぶ小さなクライアント(移行・検証のスクリプトが使う)。
 
 認証は、環境変数 SOTAAPP_EMAIL と SOTAAPP_PASSWORD(Firebase のサインイン。POST /api/v2/auth/signin)で渡す。
-ふつうは scripts/load_summit_data.sh が画面で尋ねて、子プロセスに渡す。
+Firebase は撤去済みで、本番ではサインインできない(取り込みは管理画面。docs/summit-batch.md)。
 どちらもなければ認証なしで呼ぶ(手元のサーバーを `ADMIN_DEV_EMAIL` 付きで起動したとき)。
 パスワードとトークンは、表示もログもしない。
 """
