@@ -28,14 +28,13 @@ import sys
 import time
 from pathlib import Path
 
-import shapefile
 import shapely
 from shapely.geometry import box, mapping, shape
 from shapely.ops import polylabel
 
 from . import generate as G
 from . import summit_pairs as sp
-from . import topo
+from .summit_geo import Geo  # noqa: F401 (テストと他のモジュールが summit_export.Geo で使う)
 
 SIMPLIFY = 1.0  # m
 ATTR = "ゾーン: 国土地理院の標高を加工 / 公園区域: 国土数値情報(自然公園地域)・環境省 自然環境保全基礎調査 を加工 / 市区町村境: 国土数値情報(行政区域)を加工"
@@ -62,71 +61,6 @@ def file_version(path):
         for chunk in iter(lambda: f.read(1 << 20), b""):
             h.update(chunk)
     return f"{Path(path).stem}-{h.hexdigest()[:8]}"
-
-
-class Geo:
-    """バッチが使う図形(経緯度)と、市区町村のキーの表"""
-
-    def __init__(self, parks, munis, key2muni, mrow):
-        self.P = G.Projector()
-        self.parks = parks  # POTA コード → 公園の区域
-        self.munis = munis  # 市区町村コード → 区域
-        self.key2muni = key2muni  # JCC/JCG のキー → 市区町村コードの集合
-        self.mrow = mrow  # 市区町村コード → munitable の行
-        self.mcodes = sorted(munis)
-        self.mtree = shapely.STRtree([munis[c] for c in self.mcodes])
-
-    @classmethod
-    def load(cls, parks_path, munitable_path, n03_path):
-        pg = collections.defaultdict(list)
-        with open(parks_path, encoding="utf-8") as f:
-            parks_topo = json.load(f)
-        for p, g in topo.decode(parks_topo):
-            v = G.valid(g)
-            if v is not None:
-                pg[p["POTA"]].append(v)
-        parks = {c: G.valid(shapely.union_all(v)) for c, v in pg.items()}
-
-        key2muni = collections.defaultdict(set)
-        mrow = {}
-        with open(munitable_path, encoding="utf-8") as f:
-            for m in csv.DictReader(f):
-                cd = int(m["muniCd"])
-                mrow[cd] = m
-                if m["JCCCd"]:
-                    key2muni["JCC#" + m["JCCCd"]].add(cd)
-                if m["WDCd"]:
-                    key2muni["JCC#" + m["WDCd"]].add(cd)
-                if m["JCGCd"] and m["hamlogCd"]:
-                    key2muni["JCG#" + m["JCGCd"] + m["hamlogCd"]].add(cd)
-        r = shapefile.Reader(n03_path, encoding="utf-8")
-        mg = collections.defaultdict(list)
-        for rec, shp in zip(r.iterRecords(), r.iterShapes()):
-            if rec["N03_007"]:
-                mg[int(rec["N03_007"])].append(shape(shp.__geo_interface__))
-        munis = {c: shapely.union_all(v) for c, v in mg.items()}
-        return cls(parks, munis, key2muni, mrow)
-
-    def key_name(self, key):
-        cds = sorted(self.key2muni.get(key, ()))
-        if not cds:
-            return ""
-        if key.startswith("JCC#") and len(cds) > 1:
-            m = self.mrow[cds[0]]  # 区のない市(区ごとの行をまとめた JCC)
-            return m["Pref"] + m["City"].split(" ")[0]
-
-        # JCG は郡の中の町村なので、郡名も付ける(南都留郡富士河口湖町。交信で聞かれるのは郡)
-        def one(c):
-            m = self.mrow[c]
-            gun = m["JCG_text"] if key.startswith("JCG#") else ""
-            return m["Pref"] + gun + m["City"].replace(" ", "")
-
-        return "・".join(one(c) for c in cds)
-
-    def key_geom(self, key):
-        cds = {int(key[4:])} if key.startswith("N03#") else self.key2muni.get(key, set())
-        g = [self.munis[c] for c in cds if c in self.munis]
-        return shapely.union_all(g) if g else None
 
 
 def lonlat(P, gm):
