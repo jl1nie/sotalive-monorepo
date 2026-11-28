@@ -7,15 +7,58 @@ sotaapp2 の管理画面(山頂ごとの POTA 判定の見直し。`../sotaapp2/
 
 | 段階 | 道具 | 出力 | 場所 |
 |---|---|---|---|
-| ① 山頂ごとのゾーンと、市区町村との交わり | `batch_zones.py` | `zones.geojson`・`summit_muni.csv` | 手元の `explore/`(repo の外) |
-| ② 候補の公園と、近さの診断 | `review_data.py`・`triage.py`・`heur.py` | `data.json`・`triage.json`・`heur.json` | 同上 |
-| ③ 組の分類(答え・理由) | `review2_data.py` | `data2.json` | 同上(規則は `jaffpota/summit_pairs.py` に移し、テストで同値を確かめてある) |
+| ① 山頂ごとのゾーンと、市区町村との交わり | `python -m jaffpota.summit_zones`(`dem_zone.py`) | `zones.geojson`・`summit_pota.csv`・`summit_muni.csv` | この repo |
+| ② 候補の公園と、近さの診断 | `jaffpota/summit_candidates.py` | `candidates.json`・`triage.json` | この repo |
+| ③ 組の分類(答え・理由) | `jaffpota/summit_classify.py`(heur は目視する山頂だけ。規則は `summit_pairs.py`) | `heur.json`・`data2.json` | この repo |
 | ④ **推定の CSV・下地の地図・目視の答え** | `python -m jaffpota.summit_export` | `summit_pota.csv`・`summit_maps.jsonl`・`verdicts.json` | この repo |
 | ⑤ sotaapp2 に入れる | 管理画面(「山頂の地図」ページ)のアップロード | — | — |
 | ⑥ 目視を移す(済み。道具は消した) | — | — | — |
 | ⑦ 配信が旧と同じかを確かめる | `python -m jaffpota.verify_served` | — | この repo |
 
-①〜③ は `explore/` のまま使います(この repo にはまだ移していません)。④〜⑦ がこの repo の道具です。
+①〜④ は、`python -m jaffpota.summit_batch` で順に流せます(次の「① から ④ を流す」)。元の手元のスクリプト(`~/sotaapp2-backups/sota_pota_20261024/explore/` の `batch_zones.py`・`review_data.py`・`triage.py`・`heur.py`・`review2_data.py`・`mzone.py`)は、これまでの出力の出どころとして残してあります。repo の道具は、それらと同じ出力になることを、テストで確かめてあります(下の「元のスクリプトとの同値」)。
+
+## ① から ④ を流す
+
+```bash
+cd tools/jaffpota
+uv run python -m jaffpota.summit_batch --config ~/sotaapp2-backups/batch.json --work ~/sotaapp2-backups/NAME --jobs 12
+# 途中から: --from candidates|classify|export(前の段の出力は --work にあるものを使う)
+```
+
+`batch.json` は入力のパスだけです(repo に置かない。打ち間違いのキーは、黙って通さずに止まる)。
+
+```json
+{
+  "parks": "out/v24/jaffpota-annotated-v24-full.json",
+  "munitable": "~/sotaapp2-backups/sota_pota_20261024/jccjcg/munitable.csv",
+  "n03": "~/sotaapp2-backups/n03/2025/x/N03-20250101.shp",
+  "db": "~/sotaapp2-backups/sotaapp2_YYYYMMDD.db",
+  "city_j_fixes": "~/sotaapp2-backups/sota_pota_20261024/city_j_fixes.csv",
+  "saved": "~/sotaapp2-backups/sota_pota_20261024/db_dump/verdicts2",
+  "rereview": "~/sotaapp2-backups/sota_pota_20261024/db_dump5/verdicts",
+  "manual": "~/sotaapp2-backups/sota_pota_20261024/manual_fixes.csv",
+  "park_version": "jaffpota-annotated-v24-full",
+  "muni_version": "N03-20250101"
+}
+```
+
+- 必須: `parks`・`munitable`・`n03`・`db`・`city_j_fixes`。任意: `saved`・`rereview`・`manual`(目視の正本)、`dem_cache`(既定 `~/.cache/jaffpota/dem`)、`park_version`・`muni_version`、`near_m`(① の対象。既定 0 = 全山頂)。
+- **山頂の一覧は `db`(sotaapp2 の DB の写し)の `sota_references` から読みます**(日本の山頂で位置があるもの)。以前の `summits.tsv` は要りません。`db` は本番の写しにします(⑤)。
+- ① は、標高を地理院のタイル(DEM5A・DEM10B)から取ります。取ったタイルは `dem_cache` に置き、2 回目からは取りに行きません。全山頂で約 9,100 枚(0.25 秒の間隔で、初回は 1 時間ほど)。確認だけなら `--only JA/ST-001 …` で山頂を絞れます(`summit_zones` の `--only`・`--limit` も同じ)。
+- ③ の heur(公園の境界が市区町村境に沿う割合)は、目視する山頂だけに要るので、「heur なしで分類 → 目視する山頂だけ heur → heur ありで分類」の 2 回で流します。
+- ① だけ、②③ だけ、を単独で流したいときは、それぞれ `python -m jaffpota.summit_zones`(②③ は `summit_batch --from`)。
+
+### 元のスクリプトとの同値
+
+次のテストは、手元のデータを渡したときだけ走ります(repo にデータを置かないため)。
+
+```bash
+B=~/sotaapp2-backups/sota_pota_20261024
+JAFFPOTA_SUMMIT_BACKUP=$B JAFFPOTA_N03=/path/to/N03-20250101.shp JAFFPOTA_DB=/path/to/sotaapp2.db \
+  uv run python -m unittest tests.test_summit_candidates.TestAgainstOriginalUpstream   # 約 4 分
+```
+
+①の出力(`zones_all2`)から ②③ を流し、元の `triage.json`(全山頂)・`heur.json`(`n`・`f100`・`f150` が一致。中央値は参考で、数 10 cm 揺れる)・`data2.json`(全山頂。`acts` は DB の写しの日付で変わるので除く)と同じになることを見ます。①は、無作為の 30 山頂で、`zones_all2` と同じゾーンの形・画素数・CSV の行になることを確かめました(2026-11-29)。
 
 ## 入力(repo に置かないもの)
 
@@ -24,7 +67,7 @@ sotaapp2 の管理画面(山頂ごとの POTA 判定の見直し。`../sotaapp2/
 | N03 の Shape | 国土数値情報「行政区域」。`N03-20250101.shp`(同名の `.dbf`・`.shx`・`.prj` が隣に要る)。旧バッチの地図と図形が完全に一致する版。https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025/N03-20250101_GML.zip |
 | 公園区域 | `tools/jaffpota/out/v24/jaffpota-annotated-v24-full.json`(簡略化しない版) |
 | `munitable.csv` | 市区町村のコードと JCC/JCG の表 |
-| ①〜③ の出力 | `zones_all2/`・`data2.json` ほか |
+| ①〜③ の出力 | 手元に作った出力(`zones_all2/`・`data2.json` ほか)。`summit_batch` で作り直せる |
 | `city_j_fixes.csv` | city_j の誤りで除く市区町村 |
 | sotaapp2 の DB の写し | 山頂の位置・名前、公園の名前 |
 | 目視の正本 | 判定表の保存(`db_dump/verdicts2`)、見直しの確定(`db_dump5/verdicts`)、`manual_fixes.csv` |
@@ -132,4 +175,3 @@ JAFFPOTA_SUMMIT_BACKUP=$B uv run python -m unittest tests.test_summit_pairs -v
 
 - `peak`(山頂の最高点): 標高データが要る。画面は無くても描ける。
 - `change_note`(前の入力との差分): 2 回目以降の取り込みで要る。
-- 上流 ①〜③ の `explore/` からの移動。
