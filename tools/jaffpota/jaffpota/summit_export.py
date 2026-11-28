@@ -9,7 +9,7 @@
                     sotaapp2 の `POST /sota/import/pota` に渡す(列の仕様は sotaapp2 の docs/summit-map-admin-design.md 8 章)
   summit_maps.jsonl 山頂ごとの簡易地図の下地(GeoJSON、経緯度)。1 行 1 山頂。答えを焼き込まない。
                     `POST /sota/import/maps` に渡す(サーバーが答えを差し込む)
-  verdicts.json     目視の答え。`python -m jaffpota.migrate_verdicts` が sotaapp2 に移す
+  verdicts.json     目視の答え。移行のときに sotaapp2 に移した(済み。記録として残す)
   summary.json      件数
 
 入力のうち、N03(国土数値情報の行政区域)・A10 などの再配布できないデータは、repo に置かず、パスで渡す。

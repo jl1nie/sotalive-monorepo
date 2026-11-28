@@ -12,7 +12,7 @@ sotaapp2 の管理画面(山頂ごとの POTA 判定の見直し。`../sotaapp2/
 | ③ 組の分類(答え・理由) | `review2_data.py` | `data2.json` | 同上(規則は `jaffpota/summit_pairs.py` に移し、テストで同値を確かめてある) |
 | ④ **推定の CSV・下地の地図・目視の答え** | `python -m jaffpota.summit_export` | `summit_pota.csv`・`summit_maps.jsonl`・`verdicts.json` | この repo |
 | ⑤ sotaapp2 に入れる | 管理画面(「山頂の地図」ページ)のアップロード | — | — |
-| ⑥ 目視を移す(済み。Firebase の撤去で、もう使えない) | `python -m jaffpota.migrate_verdicts` | — | この repo |
+| ⑥ 目視を移す(済み。道具は消した) | — | — | — |
 | ⑦ 配信が旧と同じかを確かめる | `python -m jaffpota.verify_served` | — | この repo |
 
 ①〜③ は `explore/` のまま使います(この repo にはまだ移していません)。④〜⑦ がこの repo の道具です。
@@ -87,9 +87,9 @@ uv run python -m jaffpota.summit_export \
 - 出力が前回と意図どおりの差かは、前回の出力との比較で見ます。たとえば、出典の文言だけを変えたなら、`summit_pota.csv`・`verdicts.json` は前回とバイト単位で一致し、地図は `attribution` だけが違うはずです。
 - 地図の `attribution` だけを変えたときは、推定は入れ直さず、地図だけを入れます。
 
-## ⑥ 目視を移す(済み。もう実行しない)
+## ⑥ 目視を移す(済み)
 
-判定表の目視を、sotaapp2 に確定として移す 1 回だけの作業で、済んでいます。`jaffpota.migrate_verdicts` は、Firebase のサインイン(`SOTAAPP_EMAIL`・`SOTAAPP_PASSWORD`)で書き込むので、Firebase の撤去後は使えません。目視の答えの正本は、今は sotaapp2 の DB(管理画面で見直し・確定)です。`verdicts.json` は、移行のときの記録で、今の取り込みには使いません。
+判定表の目視を、sotaapp2 に確定として移す 1 回だけの作業で、済んでいます。移行の道具(`jaffpota.migrate_verdicts`)は、Firebase のサインインで書き込んでいたので、Firebase の撤去のときに消しました(git の履歴に残っています)。目視の答えの正本は、今は sotaapp2 の DB(管理画面で見直し・確定)です。`verdicts.json` は、移行のときの記録で、今の取り込みには使いません。
 
 ## ⑦ 確かめる
 
@@ -101,7 +101,7 @@ uv run python -m jaffpota.verify_served --old-csv $B/sotaapp_out6/summit_pota.cs
   --sample 300 --workers 2     # 本番。手元のサーバーなら --sample を外して全山頂(--workers 8)
 ```
 
-認証は要りません(配信の API は公開で、`SOTAAPP_EMAIL` などの環境変数は読まないので、付けない)。
+認証は要りません(配信の API は公開です)。
 
 旧バッチの出力と、いま配信している答え(`/summits/{code}/pota`)・地図(`/summits/{code}/map`)を比べます。`--sample N` は、目視の山頂すべてと、残りから無作為に N 山頂です。差があれば、山頂ごとに表示して終了コード 1 で終わります。
 
