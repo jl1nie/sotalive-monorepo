@@ -88,7 +88,7 @@ function MapBody({ summit }: { summit: string }) {
       <MapSvg map={map} fix={gps.status === 'ok' ? gps.fix : null} />
       <GpsLine map={map} gps={gps} />
       <ReadingCard map={map} here={gps.status === 'ok' ? whereAmI(map, [gps.fix.lon, gps.fix.lat], gps.fix.accuracy).muni?.key : undefined} />
-      <p className="text-xs text-gray-700 dark:text-gray-300">{map.attribution}</p>
+      <p className="text-[10px] leading-tight text-gray-500 dark:text-gray-400">{map.attribution}</p>
     </div>
   )
 }
