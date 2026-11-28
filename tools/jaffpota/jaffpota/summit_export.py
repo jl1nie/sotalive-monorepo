@@ -38,7 +38,7 @@ from . import summit_pairs as sp
 from . import topo
 
 SIMPLIFY = 1.0  # m
-ATTR = "公園区域: 国土数値情報(自然公園地域)・環境省 自然環境保全基礎調査 を加工 / 市区町村境: 国土数値情報(行政区域)を加工"
+ATTR = "ゾーン: 国土地理院の標高を加工 / 公園区域: 国土数値情報(自然公園地域)・環境省 自然環境保全基礎調査 を加工 / 市区町村境: 国土数値情報(行政区域)を加工"
 REV_PREFIX = "r1-"
 
 CSV_COLUMNS = ["summit_code", "muni_key", "muni_name", "pota_code", "coverage",
