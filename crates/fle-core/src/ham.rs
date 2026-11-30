@@ -279,8 +279,10 @@ pub static SOTA_MODE_TABLE: Lazy<Vec<(&'static str, Vec<&'static str>)>> = Lazy:
 /// ADIF mode normalization patterns
 pub static ADIF_NORMALIZE: Lazy<Vec<(&'static str, Vec<&'static str>)>> = Lazy::new(|| {
     vec![
-        ("DIGITALVOICE", vec!["DV"]),
-        ("DSTAR", vec!["D-STAR", "FUSION"]),
+        // `DV` だけのときは D-STAR とみなす(アイコムの無線機は D-STAR を DV と出す)
+        ("DSTAR", vec!["DV", "D-STAR"]),
+        // FUSION は八重洲の C4FM
+        ("C4FM", vec!["FUSION"]),
     ]
 });
 
@@ -800,6 +802,18 @@ mod tests {
         assert_eq!(
             mode_to_adif_mode("C4FM"),
             ("DIGITALVOICE".to_string(), "C4FM".to_string())
+        );
+        assert_eq!(
+            mode_to_adif_mode("FUSION"),
+            ("DIGITALVOICE".to_string(), "C4FM".to_string())
+        );
+        assert_eq!(
+            mode_to_adif_mode("dv"),
+            ("DIGITALVOICE".to_string(), "DSTAR".to_string())
+        );
+        assert_eq!(
+            mode_to_adif_mode("D-STAR"),
+            ("DIGITALVOICE".to_string(), "DSTAR".to_string())
         );
     }
 
