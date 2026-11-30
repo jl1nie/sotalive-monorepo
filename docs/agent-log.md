@@ -29,3 +29,4 @@
 | 2026-11-02 | FLE 出力前の確認(運用場所なし)と文言の統一 | fix | 2 | claude-opus-5-5: 170k (+8.3M cached); claude-sonnet-5-5: 55k (+0.2M cached) | c1b75b4e | yes | n/a | 0 | 0 | 利用者レビュー対応。PR #198 |
 | 2026-11-03 | FLE 新しい版の確認を開いたときだけに・更新の通知 | fix | 4 | claude-opus-5-5: 742k (+19.2M cached); claude-sonnet-5-5: 55k (+0.2M cached) | c1b75b4e | yes | n/a | 0 | 0 | 利用者の指摘(通知の意味・断続的な通信は厳禁)。PR #200 |
 | 2026-11-03 | FLE 地図の通信を、開いたときと操作したときだけに | fix | 2 | claude-opus-5-5: 742k (+19.2M cached); claude-sonnet-5-5: 55k (+0.2M cached) | c1b75b4e | yes | n/a | 0 | 0 | PR #201。セッション全体のトークン |
+| 2026-11-30 | ADIF の DIGITALVOICE に SUBMODE(logconv・FLE) | fix | 3 | claude-haiku-5-5: 115k (+0.3M cached); claude-opus-5-5: 218k (+8.8M cached) | f1040cad | no | found 3 minor(m17 なし・dv の文書・出力のテスト) | 1 | 0 | sotaapp2 #61・#62 も(マージ・デプロイ済み)。verify.sh の最初の失敗は手元の node_modules と Playwright のブラウザーがないため |
