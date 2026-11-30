@@ -966,6 +966,27 @@ mod tests {
     }
 
     #[test]
+    fn digital_voice_is_written_with_a_submode() {
+        // ADIF 3.1.3 から、方式は DIGITALVOICE の SUBMODE。SUBMODE がないと受け付けてもらえない
+        for (mode, submode) in [
+            ("DV", "<SUBMODE:5>DSTAR"),
+            ("FUSION", "<SUBMODE:4>C4FM"),
+            ("DMR", "<SUBMODE:3>DMR"),
+            ("M17", "<SUBMODE:3>M17"),
+        ] {
+            let mut result = create_test_result();
+            result.records[0].mode = mode.to_string();
+            result.records[0].rst_sent = "59".to_string();
+            result.records[0].rst_rcvd = "59".to_string();
+            let records: Vec<&FleQsoRecord> = result.records.iter().collect();
+            let adif = generate_adif(&records, "POTA", "JA-0001");
+            let adif_str = String::from_utf8(adif).unwrap();
+            assert!(adif_str.contains("<MODE:12>DIGITALVOICE"), "{mode}");
+            assert!(adif_str.contains(submode), "{mode}: {adif_str}");
+        }
+    }
+
+    #[test]
     fn test_generate_fle_output() {
         let result = create_test_result();
         let zip = generate_fle_output(&result, test_now());

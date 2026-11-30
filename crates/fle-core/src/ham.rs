@@ -272,15 +272,22 @@ pub static SOTA_MODE_TABLE: Lazy<Vec<(&'static str, Vec<&'static str>)>> = Lazy:
                 "FT4", "FSQ",
             ],
         ),
-        ("DV", vec!["DV", "FUSION", "DSTAR", "D-STAR", "DMR", "C4FM"]),
+        (
+            "DV",
+            vec![
+                "DV", "FUSION", "DSTAR", "D-STAR", "DMR", "C4FM", "FREEDV", "M17",
+            ],
+        ),
     ]
 });
 
 /// ADIF mode normalization patterns
 pub static ADIF_NORMALIZE: Lazy<Vec<(&'static str, Vec<&'static str>)>> = Lazy::new(|| {
     vec![
-        ("DIGITALVOICE", vec!["DV"]),
-        ("DSTAR", vec!["D-STAR", "FUSION"]),
+        // `DV` だけのときは D-STAR とみなす(アイコムの無線機は D-STAR を DV と出す)
+        ("DSTAR", vec!["DV", "D-STAR"]),
+        // FUSION は八重洲の C4FM
+        ("C4FM", vec!["FUSION"]),
     ]
 });
 
@@ -787,6 +794,8 @@ mod tests {
         assert_eq!(mode_to_sota_mode("ssb"), "SSB");
         assert_eq!(mode_to_sota_mode("FT8"), "DATA");
         assert_eq!(mode_to_sota_mode("D-STAR"), "DV");
+        assert_eq!(mode_to_sota_mode("freedv"), "DV");
+        assert_eq!(mode_to_sota_mode("M17"), "DV");
         assert_eq!(mode_to_sota_mode("UNKNOWN"), "OTHER");
     }
 
@@ -800,6 +809,18 @@ mod tests {
         assert_eq!(
             mode_to_adif_mode("C4FM"),
             ("DIGITALVOICE".to_string(), "C4FM".to_string())
+        );
+        assert_eq!(
+            mode_to_adif_mode("FUSION"),
+            ("DIGITALVOICE".to_string(), "C4FM".to_string())
+        );
+        assert_eq!(
+            mode_to_adif_mode("dv"),
+            ("DIGITALVOICE".to_string(), "DSTAR".to_string())
+        );
+        assert_eq!(
+            mode_to_adif_mode("D-STAR"),
+            ("DIGITALVOICE".to_string(), "DSTAR".to_string())
         );
     }
 

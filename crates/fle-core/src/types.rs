@@ -30,6 +30,7 @@ pub static MODE_TABLE: Lazy<HashMap<&'static str, RstType>> = Lazy::new(|| {
     m.insert("dmr", RstType::Rs);
     m.insert("c4fm", RstType::Rs);
     m.insert("freedv", RstType::Rs);
+    m.insert("m17", RstType::Rs);
     m
 });
 
