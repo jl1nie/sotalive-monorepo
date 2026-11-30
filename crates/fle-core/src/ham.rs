@@ -272,7 +272,12 @@ pub static SOTA_MODE_TABLE: Lazy<Vec<(&'static str, Vec<&'static str>)>> = Lazy:
                 "FT4", "FSQ",
             ],
         ),
-        ("DV", vec!["DV", "FUSION", "DSTAR", "D-STAR", "DMR", "C4FM"]),
+        (
+            "DV",
+            vec![
+                "DV", "FUSION", "DSTAR", "D-STAR", "DMR", "C4FM", "FREEDV", "M17",
+            ],
+        ),
     ]
 });
 
@@ -789,6 +794,8 @@ mod tests {
         assert_eq!(mode_to_sota_mode("ssb"), "SSB");
         assert_eq!(mode_to_sota_mode("FT8"), "DATA");
         assert_eq!(mode_to_sota_mode("D-STAR"), "DV");
+        assert_eq!(mode_to_sota_mode("freedv"), "DV");
+        assert_eq!(mode_to_sota_mode("M17"), "DV");
         assert_eq!(mode_to_sota_mode("UNKNOWN"), "OTHER");
     }
 
