@@ -42,8 +42,9 @@ var prefs =
 };
 
 var sotaapp2 = 'https://sotaapp2.sotalive.net/api/v2'
-// SOTAスポットは提供元の旧APIが廃止されたため停止中。再開したら true にする(スポット一覧の案内が消える)
-var SOTA_SPOTS_AVAILABLE = false;
+// SOTAスポットは、提供元の新しいAPI(api-db2)から sotaapp2 が取得している(2026-12-22 再開)。
+// また取得できなくなったら false にする(スポット一覧に案内が出る)
+var SOTA_SPOTS_AVAILABLE = true;
 var show_summit_marker = [];
 
 async function fetchAPI(endpoint, method, data) {

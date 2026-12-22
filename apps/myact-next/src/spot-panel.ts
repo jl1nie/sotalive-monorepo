@@ -1,14 +1,15 @@
 /**
  * スポットの面(docs/myact-next-design.md の案 A): PC は地図の右の側パネル、スマホは下からのシート。
  * 一覧(新しい順)とチャート(1 行 = 1 つの参照。横軸は時刻)。押すと、その参照の場所へ動く。開いている間、60 秒ごとに取り直す。
- * SOTA のスポットは、提供元の旧 API が廃止されたため、案内だけ(取得できるようになったら SOTA_SPOTS_AVAILABLE を true に)。
+ * SOTA のスポットは、提供元の新しい API(api-db2)から sotaapp2 が取得している(2026-12-22 再開)。
+ * また取得できなくなったら SOTA_SPOTS_AVAILABLE を false にすると、案内が出る。
  */
 import { h } from './dom.ts'
 import type { Api } from './api.ts'
 import type { PrefsStore } from './prefs.ts'
 import { PERIODS, PROGRAMS, buildRows, spotsPath, targets, type Program, type SpotRow } from './spots.ts'
 
-export const SOTA_SPOTS_AVAILABLE = false
+export const SOTA_SPOTS_AVAILABLE = true
 export const REFRESH_MS = 60_000
 
 const NS = 'http://www.w3.org/2000/svg'
