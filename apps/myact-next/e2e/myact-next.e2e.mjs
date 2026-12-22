@@ -485,7 +485,7 @@ const spotsState = () => {
   };
 };
 
-test('スポット: ボタンで側パネルが開き、行(新しい順)とチャートの点が出る。SOTA の案内も出る', async () => {
+test('スポット: ボタンで側パネルが開き、行(新しい順)とチャートの点が出る。SOTA は取得しているので案内は出ない', async () => {
   const state = spotsState();
   const { page, context, errors } = await open({ state });
   await page.click('#spot-button');
@@ -493,7 +493,7 @@ test('スポット: ボタンで側パネルが開き、行(新しい順)とチ�
   assert.equal(await page.getAttribute('#spot-button', 'aria-expanded'), 'true');
   assert.deepEqual(await page.locator('.spot-row .spot-ref').allInnerTexts(), ['JP-0118', 'JA/KN-006', 'JP-1309']); // 一覧は、最新のスポットが新しい順(10・20・30 分前)
   assert.equal(await page.locator('svg.spot-svg circle').count(), 4);
-  assert.equal(await page.locator('#spot-panel .alert-warning').isVisible(), true);
+  assert.equal(await page.locator('#spot-panel .alert-warning').isVisible(), false); // SOTA_SPOTS_AVAILABLE = true
   assert.match(state.calls[0], /pat_ref=%5E%28JA%7CJP-%29/);
   assert.match(state.calls[0], /by_ref=null/);
   assert.match(state.calls[0], /hours_ago=6/);
