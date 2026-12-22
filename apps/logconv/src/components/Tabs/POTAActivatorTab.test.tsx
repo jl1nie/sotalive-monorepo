@@ -62,6 +62,7 @@ describe('POTA/WWFF/SOTA ADIF', () => {
       Park: 'JA-0001 JA-0002 JAFF-0001',
       POTAActivator: 'JA1ZZZ/1',
       POTAOperator: 'JA1ZZZ',
+      POTAFormat: 'per_park',
     })
     // Shift_JIS のバイト列のまま(文字列に読み替えると、表 などが化ける)
     expect(await bytesOf(sent[0].file)).toEqual(hamlogBytes())
@@ -83,6 +84,7 @@ describe('POTA/WWFF/SOTA ADIF', () => {
       Park: 'JA-0001 JA-0002 JAFF-0001',
       POTAActivator: 'JA1ZZZ/1',
       POTAOperator: 'JA1ZZZ',
+      POTAFormat: 'per_park',
     })
     expect(await bytesOf(sent[1].file)).toEqual(hamlogBytes())
   })

@@ -44,6 +44,22 @@ describe('useSettings: HAMLOG の時間帯', () => {
   })
 })
 
+describe('useSettings: POTA のファイルの書き方', () => {
+  it('初めては従来の公園ごと。新形式を選ぶと保存される。同期はしない(端末ごと)', () => {
+    const first = renderHook(() => useSettings())
+    expect(first.result.current.settings.potaFormat).toBe('per_park')
+    act(() => first.result.current.update({ potaFormat: 'combined' }))
+    first.unmount()
+    expect(renderHook(() => useSettings()).result.current.settings.potaFormat).toBe('combined')
+    expect(SYNCED_KEYS).not.toContain('potaFormat')
+  })
+
+  it('知らない値は、従来の公園ごとに戻す', () => {
+    localStorage.setItem(KEY, JSON.stringify({ potaFormat: 'single' }))
+    expect(renderHook(() => useSettings()).result.current.settings.potaFormat).toBe('per_park')
+  })
+})
+
 describe('useSettings: ログ欄の文字の大きさ', () => {
   it('初めては、中(今の大きさ)', () => {
     const { result } = renderHook(() => useSettings())

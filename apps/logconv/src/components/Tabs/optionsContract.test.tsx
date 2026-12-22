@@ -9,7 +9,21 @@ import { bytesOf, chooseFile, chooseRadio, hamlogFile, mockDownload, mockServer,
 // バックエンドが受ける名前と値(api/src/handler/logconv/options.rs・service の MyQth・HisQth)
 const MY_QTH = ['form', 'rmks1', 'rmks2']
 const HIS_QTH = ['none', 'rmks1', 'rmks2', 'qth']
-const KEYS = ['format', 'command', 'myQTH', 'QTH', 'Summit', 'Park', 'SOTAActivator', 'POTAActivator', 'POTAOperator', 'callsign']
+const KEYS = [
+  'format',
+  'command',
+  'myQTH',
+  'QTH',
+  'Summit',
+  'Park',
+  'SOTAActivator',
+  'POTAActivator',
+  'POTAOperator',
+  'POTAFormat',
+  'callsign',
+]
+// 公園の ADIF の書き方(service の PotaFormat)
+const POTA_FORMAT = ['per_park', 'combined']
 
 beforeEach(resetPrefs)
 afterEach(() => {
@@ -23,6 +37,7 @@ function expectKnown(options: Record<string, unknown>) {
   for (const key of Object.keys(options)) expect(KEYS).toContain(key)
   if ('myQTH' in options) expect(MY_QTH).toContain(options.myQTH)
   if ('QTH' in options) expect(HIS_QTH).toContain(options.QTH)
+  if ('POTAFormat' in options) expect(POTA_FORMAT).toContain(options.POTAFormat)
   for (const key of ['Summit', 'Park', 'SOTAActivator', 'POTAActivator', 'POTAOperator', 'callsign']) {
     if (key in options) expect(typeof options[key]).toBe('string')
   }
@@ -70,6 +85,22 @@ describe('options の対応: POTA/ADIF', () => {
     fireEvent.click(screen.getByRole('button', { name: /CSV読込/ }))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].options.POTAOperator).toBe('')
+  })
+
+  it('POTA のファイルの書き方: 既定は per_park、選ぶと combined を、確認にも生成にも送る', async () => {
+    const { sent } = mockServer({ '/api/v2/logconv/pota': { ok: true, json: { status: 'OK', log_text: [] } } })
+    const { container } = render(<POTAActivatorTab />)
+    fireEvent.change(screen.getByLabelText(/運用時のコールサイン/), { target: { value: 'JA1ZZZ' } })
+    chooseRadio(container, 'myQTH', 'rmks1')
+    chooseFile(container, hamlogFile())
+    fireEvent.click(screen.getByRole('button', { name: /CSV読込/ }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].options.POTAFormat).toBe('per_park')
+
+    chooseRadio(container, 'potaFormat', 'combined')
+    fireEvent.click(screen.getByRole('button', { name: /CSV読込/ }))
+    await waitFor(() => expect(sent).toHaveLength(2))
+    expect(sent[1].options.POTAFormat).toBe('combined')
   })
 })
 

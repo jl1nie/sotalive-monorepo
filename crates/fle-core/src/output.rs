@@ -29,6 +29,25 @@ pub struct OutputOptions {
     /// zip に入れる FLE ログの名前(画面の「FLEログを保存」と同じ名前。書き出した時刻は端末の時計なので、画面が決める)。
     /// なければ `fle-<最初の QSO の日付@運用場所>.txt`
     pub log_name: Option<String>,
+    /// 公園(POTA)の ADIF の書き方
+    pub pota_format: PotaFormat,
+}
+
+/// 公園(POTA)の ADIF の書き方
+///
+/// pota.app は 2026-11-12 から、ADIF の `MY_POTA_REF`・`POTA_REF`(公園のコンマ区切りの並び。ADIF 3.1.4)を読む。
+/// 複数の公園を1ファイルで上げたときの扱いは公式の説明がまだないので、従来の書き方を既定に残す。
+/// 値は `combined` / `per_park`(LogConverter の `POTAFormat` と同じ)。未知の値は `per_park`。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PotaFormat {
+    /// 新形式: 自局の公園の組み合わせ(1回の運用)ごとに1ファイル。1交信1記録で、自局の公園を `MY_POTA_REF`、
+    /// 相手の公園を `POTA_REF` にコンマ区切りで並べる
+    Combined,
+    /// 従来: 自局の公園ごとに別ファイル(`MY_SIG_INFO`)。相手の公園が複数なら、公園ごとの別の記録(`SIG_INFO`)
+    #[default]
+    #[serde(other)]
+    PerPark,
 }
 
 /// HAMLOG の時刻の時間帯(HAMLOG の記号は `J` と `U` だけ)。既定は JST
@@ -178,11 +197,16 @@ fn generate(
     // SOTA / WWFF / POTA の ADIF: 運用場所(リファレンス)ごとに、そのQSOだけで 1 つのファイルにする。日をまたいでも分けず、
     // 名前は、その場所の最初のQSOの日付(1回の運用を1つのファイルにする。logconv・旧版の FLE と同じ)。
     // 別の山や公園のQSOは混ざらない
+    // 公園の新形式(`PotaFormat::Combined`)では、公園はこのあと、自局の公園の組み合わせごとに1つのファイルにする
+    let combined = options.pota_format == PotaFormat::Combined;
     for (sig, refs_of) in [
         ("WWFF", wwff_refs as fn(&FleQsoRecord) -> Vec<String>),
         ("POTA", pota_refs as fn(&FleQsoRecord) -> Vec<String>),
         ("SOTA", sota_refs as fn(&FleQsoRecord) -> Vec<String>),
     ] {
+        if combined && sig == "POTA" {
+            continue;
+        }
         let mut placed: Vec<String> = Vec::new();
         for r in &result.records {
             for place in refs_of(r) {
@@ -211,6 +235,18 @@ fn generate(
                 date_key(at_place[0])
             );
             files.insert(fname, adif_data);
+        }
+    }
+
+    if combined {
+        for (parks, records) in group_by_parks(&result.records) {
+            let fname = format!(
+                "{}@{}-{}.adi",
+                records[0].mycall.replace('/', "-"),
+                parks.join("_").replace('/', "-"),
+                date_key(records[0])
+            );
+            files.insert(fname, generate_combined_pota_adif(&records));
         }
     }
 
@@ -314,14 +350,7 @@ fn csv_row(fields: &[&str]) -> String {
 
 /// ADIF形式を生成 (POTA/WWFF)
 fn generate_adif(records: &[&FleQsoRecord], sig: &str, sig_info: &str) -> Vec<u8> {
-    let mut output = String::new();
-
-    // ヘッダー
-    output.push_str("ADIF Export from HAMLOG by JL1NIE\n");
-    output.push_str(&adif_field("PROGRAMID", "FCTH"));
-    output.push('\n');
-    output.push_str(&adif_field("ADIF_VER", "3.1.4"));
-    output.push_str("\n<EOH>\n");
+    let mut output = adif_header();
 
     for record in records.iter().copied() {
         let date = format!("{:04}{:02}{:02}", record.year, record.month, record.day);
@@ -372,6 +401,61 @@ fn generate_adif(records: &[&FleQsoRecord], sig: &str, sig_info: &str) -> Vec<u8
     }
 
     output.into_bytes()
+}
+
+/// 公園のあるQSOを、自局の公園の組み合わせ(1回の運用)ごとにまとめる。組み合わせは、ログに現れた順
+fn group_by_parks(records: &[FleQsoRecord]) -> Vec<(Vec<String>, Vec<&FleQsoRecord>)> {
+    let mut groups: Vec<(Vec<String>, Vec<&FleQsoRecord>)> = Vec::new();
+    for r in records.iter().filter(|r| !r.mypota.is_empty()) {
+        match groups.iter_mut().find(|(parks, _)| *parks == r.mypota) {
+            Some((_, at)) => at.push(r),
+            None => groups.push((r.mypota.clone(), vec![r])),
+        }
+    }
+    groups
+}
+
+/// 公園の新形式の ADIF: 1交信1記録。自局の公園を `MY_POTA_REF`、相手の公園を `POTA_REF` に並べる
+/// (`MY_SIG`・`SIG` は書かない。`MY_SIG_INFO` は公園を1つしか持てない)
+fn generate_combined_pota_adif(records: &[&FleQsoRecord]) -> Vec<u8> {
+    let mut output = adif_header();
+    for record in records.iter().copied() {
+        let date = format!("{:04}{:02}{:02}", record.year, record.month, record.day);
+        let time = format!("{:02}{:02}", record.hour, record.min);
+        let (mode, submode) = mode_to_adif_mode(&record.mode);
+        let params = AdifRecordParams {
+            record,
+            sig: "",
+            sig_info: "",
+            his_sig: None,
+            date: &date,
+            time: &time,
+            mode: &mode,
+            submode: &submode,
+        };
+        let line = generate_adif_record(&params);
+        let parks = [
+            adif_field("MY_POTA_REF", &record.mypota.join(",")),
+            adif_field("POTA_REF", &record.hispota.join(",")),
+        ]
+        .into_iter()
+        .filter(|f| !f.is_empty())
+        .map(|f| f + " ")
+        .collect::<String>();
+        output.push_str(&line.replacen("<EOR>", &format!("{parks}<EOR>"), 1));
+    }
+    output.into_bytes()
+}
+
+/// ADIF のファイルの先頭(`<EOH>` まで)
+fn adif_header() -> String {
+    let mut output = String::new();
+    output.push_str("ADIF Export from HAMLOG by JL1NIE\n");
+    output.push_str(&adif_field("PROGRAMID", "FCTH"));
+    output.push('\n');
+    output.push_str(&adif_field("ADIF_VER", "3.1.4"));
+    output.push_str("\n<EOH>\n");
+    output
 }
 
 /// 出力の前に知らせる、ログの不足(警告)。足りなくても生成はできる。
@@ -1936,5 +2020,80 @@ mygrid PM96aa\nmypota JA-0002\n1100 ja1ccc\n1110 ja1ddd";
         assert!(files
             .keys()
             .all(|k| !k.ends_with(".adi") && !k.starts_with("sota")));
+    }
+
+    fn combined_output_of(fle: &str) -> std::collections::BTreeMap<String, String> {
+        let result = compile_fle(fle);
+        assert!(result.errors.is_empty(), "{:?}", result.errors);
+        let options = OutputOptions {
+            pota_format: PotaFormat::Combined,
+            ..Default::default()
+        };
+        zip_files(generate_fle_output_with(&result, test_now(), &options).unwrap())
+    }
+
+    /// 公園の新形式: 2-fer で相手も 2-fer なら、1ファイルに1交信1記録(従来は、公園ごとの2ファイルに2記録ずつ)
+    #[test]
+    fn combined_format_writes_one_record_per_contact_in_one_file() {
+        let fle = "mycall JA1ABC\ndate 2026-10-18\n40m cw\nmypota JA-0001 JA-0002\n\
+0900 ja1aaa 59 59 JA-0101 JA-0102\n0910 ja1bbb";
+        let files = combined_output_of(fle);
+        let adis: Vec<&String> = files
+            .keys()
+            .filter(|k| k.ends_with(".adi") && !k.starts_with("adif-"))
+            .collect();
+        assert_eq!(adis, ["JA1ABC@JA-0001_JA-0002-20261018.adi"]);
+        let adif = &files["JA1ABC@JA-0001_JA-0002-20261018.adi"];
+        assert_eq!(calls_in(adif), vec!["JA1AAA", "JA1BBB"]);
+        let records: Vec<&str> = adif.split("<EOR>").collect();
+        assert!(records[0].contains("<MY_POTA_REF:15>JA-0001,JA-0002"));
+        assert!(records[0].contains("<POTA_REF:15>JA-0101,JA-0102"));
+        assert!(records[1].contains("<MY_POTA_REF:15>JA-0001,JA-0002"));
+        assert!(!records[1].contains("<POTA_REF"));
+        for tag in ["<MY_SIG:", "<MY_SIG_INFO:", "<SIG:", "<SIG_INFO:"] {
+            assert!(!adif.contains(tag), "{tag}");
+        }
+
+        // 従来の書き方(既定)は、公園ごとのファイルで、相手の公園ごとの記録
+        let per_park = output_of(fle);
+        assert_eq!(
+            calls_in(&per_park["JA1ABC@JA-0001-20261018.adi"]),
+            vec!["JA1AAA", "JA1AAA", "JA1BBB"]
+        );
+        assert!(per_park.contains_key("JA1ABC@JA-0002-20261018.adi"));
+    }
+
+    /// 公園を移りながらの運用は、自局の公園の組み合わせごとに1ファイル。山と WWFF は従来どおり
+    #[test]
+    fn combined_format_splits_by_set_of_parks_and_keeps_summits() {
+        let fle = "mycall JA1ABC\ndate 2026-10-18\n40m cw\nmysota ja/tk-001\nmypota JA-0001\n0900 ja1aaa\n\
+mysota -\nmypota JA-0002 JA-0003\n1000 ja1bbb\n1010 ja1ccc";
+        let files = combined_output_of(fle);
+        assert_eq!(
+            calls_in(&files["JA1ABC@JA-0001-20261018.adi"]),
+            vec!["JA1AAA"]
+        );
+        assert_eq!(
+            calls_in(&files["JA1ABC@JA-0002_JA-0003-20261018.adi"]),
+            vec!["JA1BBB", "JA1CCC"]
+        );
+        assert_eq!(
+            files["JA1ABC@JA-TK-001-20261018.adi"],
+            output_of(fle)["JA1ABC@JA-TK-001-20261018.adi"]
+        );
+    }
+
+    /// 画面から来る値: `combined` 以外(未知の値も)は従来の書き方
+    #[test]
+    fn pota_format_values() {
+        let parse = |v: &str| {
+            serde_json::from_str::<OutputOptions>(v)
+                .unwrap()
+                .pota_format
+        };
+        assert_eq!(parse(r#"{"potaFormat":"combined"}"#), PotaFormat::Combined);
+        assert_eq!(parse(r#"{"potaFormat":"per_park"}"#), PotaFormat::PerPark);
+        assert_eq!(parse(r#"{"potaFormat":"other"}"#), PotaFormat::PerPark);
+        assert_eq!(parse("{}"), PotaFormat::PerPark);
     }
 }

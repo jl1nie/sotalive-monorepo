@@ -25,6 +25,7 @@ const FULL = {
   potaPark: 'JA-0001 JAFF-0001',
   myQTHPota: 'rmks2',
   actQTHPota: 'qth',
+  potaFormat: 'combined',
   sotaActivationCall: 'JA1ZZZ/P',
   sotaSummit: 'JA/TK-001',
   myQTHSota: 'rmks1',
@@ -69,6 +70,7 @@ describe('設定の復元', () => {
     expect(screen.getByLabelText(/運用時のオペレータ/)).toHaveValue('JA1YYY')
     expect(pota.container.querySelector<HTMLInputElement>('input[name="myQTH"][value="rmks2"]')).toBeChecked()
     expect(pota.container.querySelector<HTMLInputElement>('input[name="hisQTH"][value="qth"]')).toBeChecked()
+    expect(pota.container.querySelector<HTMLInputElement>('input[name="potaFormat"][value="combined"]')).toBeChecked()
     pota.unmount()
 
     const sota = render(<SOTAActivatorTab />)
@@ -176,11 +178,12 @@ describe('壊れた保存データ', () => {
 
   // 画面に出ない値は、そのまま API に送られる(バックエンドは未知の myQTH を form、QTH を none とみなす)
   it('選択肢が知らない値の保存データは、既定の選択に直す', async () => {
-    save({ ...FULL, myQTHPota: 'adif', actQTHPota: 'bogus' })
+    save({ ...FULL, myQTHPota: 'adif', actQTHPota: 'bogus', potaFormat: 'bogus' })
     await restore()
     const s = usePrefsStore.getState()
     expect(s.myQTHPota).toBe('form')
     expect(s.actQTHPota).toBe('none')
+    expect(s.potaFormat).toBe('per_park')
   })
 
   it('localStorage が使えなくても(読み出しで例外)、画面は出る', async () => {

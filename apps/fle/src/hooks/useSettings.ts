@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LangPref, Translate } from '@/lib/i18n'
 import { parseRigs } from '@/lib/rig'
 import { DEFAULT_HAMLOG_COLUMNS, type HamlogColumns, type HamlogZone } from '@/lib/hamlog'
+import type { PotaFormat } from '@/lib/fle'
 
 export type Theme = 'light' | 'dark' | 'system'
 /** ログ欄と情報窓の文字の大きさ。中が今の大きさ */
@@ -63,6 +64,8 @@ export interface Settings {
   hamlog: HamlogColumns
   /** HAMLOG の CSV の時刻を、JST(J)と UTC(U)のどちらで書くか。ログの `timezone` によらない */
   hamlogZone: HamlogZone
+  /** 公園(POTA)の ADIF の書き方(従来の公園ごとか、新形式の1運用1ファイルか)。同期しない(端末ごと) */
+  potaFormat: PotaFormat
 }
 
 /** HAMLOG の欄の書式の長さの上限(同期のサーバーと同じ) */
@@ -117,6 +120,7 @@ const DEFAULTS: Settings = {
   rigs: [],
   hamlog: DEFAULT_HAMLOG_COLUMNS,
   hamlogZone: 'jst',
+  potaFormat: 'per_park',
 }
 
 function load(): Settings {
@@ -147,6 +151,7 @@ function load(): Settings {
       rigs: Array.isArray(v.rigs) ? parseRigs(v.rigs.filter((r: unknown) => typeof r === 'string').join('\n')) : [],
       hamlog: parseHamlogColumns(v.hamlog),
       hamlogZone: v.hamlogZone === 'utc' ? 'utc' : 'jst',
+      potaFormat: v.potaFormat === 'combined' ? 'combined' : 'per_park',
     }
     return settings
   } catch {
