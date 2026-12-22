@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage, type StateStorage } from 'zustand/middleware'
-import type { MyQTHOption, HisQTHOption } from '@/types/form'
+import type { MyQTHOption, HisQTHOption, PotaFormatOption } from '@/types/form'
 
 interface PrefsState {
   // Theme
@@ -13,6 +13,7 @@ interface PrefsState {
   potaPark: string
   myQTHPota: MyQTHOption
   actQTHPota: HisQTHOption
+  potaFormat: PotaFormatOption
 
   // SOTA Activator
   sotaActivationCall: string
@@ -30,6 +31,7 @@ interface PrefsState {
   setPotaPark: (park: string) => void
   setMyQTHPota: (qth: MyQTHOption) => void
   setActQTHPota: (qth: HisQTHOption) => void
+  setPotaFormat: (format: PotaFormatOption) => void
 
   // Actions - SOTA Activator
   setSotaActivationCall: (call: string) => void
@@ -81,6 +83,7 @@ const CHOICES: Record<string, readonly string[]> = {
   myQTHPota: ['form', 'rmks1', 'rmks2'],
   myQTHSota: ['form', 'rmks1', 'rmks2'],
   actQTHPota: ['none', 'rmks1', 'rmks2', 'qth'],
+  potaFormat: ['per_park', 'combined'],
   actQTHSota: ['none', 'rmks1', 'rmks2', 'qth'],
   hisQTHChaser: ['rmks1', 'rmks2', 'qth'],
 }
@@ -112,6 +115,7 @@ export const usePrefsStore = create<PrefsState>()(
       potaPark: '',
       myQTHPota: 'form',
       actQTHPota: 'none',
+      potaFormat: 'per_park',
 
       // SOTA Activator defaults
       sotaActivationCall: '',
@@ -129,6 +133,7 @@ export const usePrefsStore = create<PrefsState>()(
       setPotaPark: (park) => set({ potaPark: park }),
       setMyQTHPota: (qth) => set({ myQTHPota: qth }),
       setActQTHPota: (qth) => set({ actQTHPota: qth }),
+      setPotaFormat: (format) => set({ potaFormat: format }),
 
       // Actions - SOTA Activator
       setSotaActivationCall: (call) => set({ sotaActivationCall: call }),

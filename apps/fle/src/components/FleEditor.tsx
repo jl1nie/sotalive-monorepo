@@ -733,7 +733,14 @@ function Editor({
         // zip の中には、元の FLE ログも「FLEログを保存」と同じ名前で入れる(書き出したファイルと一緒に残る)
         const now = new Date()
         const stem = await logFileStem(source)
-        const zip = await generateFleZip(source, now, settings.hamlog, settings.hamlogZone, exportName(stem, now, 'txt'))
+        const zip = await generateFleZip(
+          source,
+          now,
+          settings.hamlog,
+          settings.hamlogZone,
+          exportName(stem, now, 'txt'),
+          settings.potaFormat
+        )
         download(new Blob([zip as BlobPart], { type: 'application/zip' }), exportName(stem, now, 'zip'))
         if (view?.status === 'ERR') {
           notify(t('notice.errorsFile'))
@@ -742,7 +749,7 @@ function Editor({
         notify(err instanceof Error ? err.message : t('notice.generateFailed'))
       }
     },
-    [view, notify, t, settings.hamlog, settings.hamlogZone]
+    [view, notify, t, settings.hamlog, settings.hamlogZone, settings.potaFormat]
   )
 
   /** FLE のログを、そのままテキストで保存する(あとで「FLEログを開く」で読める) */

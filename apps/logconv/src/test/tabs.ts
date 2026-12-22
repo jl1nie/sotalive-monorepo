@@ -92,6 +92,7 @@ export function resetPrefs() {
     potaPark: '',
     myQTHPota: 'form',
     actQTHPota: 'none',
+    potaFormat: 'per_park',
     sotaActivationCall: '',
     sotaSummit: '',
     myQTHSota: 'form',

@@ -137,6 +137,13 @@ export interface OutputWarning {
 import { DEFAULT_HAMLOG_COLUMNS, type HamlogColumns, type HamlogZone } from '@/lib/hamlog'
 export { DEFAULT_HAMLOG_COLUMNS, type HamlogColumns, type HamlogZone }
 
+/**
+ * 公園(POTA)の ADIF の書き方。`per_park` は従来の公園ごとのファイル(MY_SIG_INFO)。`combined` は新形式で、
+ * 自局の公園の組み合わせ(1回の運用)ごとに1ファイル、自局・相手の公園を MY_POTA_REF・POTA_REF に並べる
+ * (pota.app は 2026-11-12 から対応。LogConverter の POTAFormat と同じ値)
+ */
+export type PotaFormat = 'per_park' | 'combined'
+
 let ready: Promise<unknown> | null = null
 let initialized = false
 
@@ -314,8 +321,9 @@ export async function generateFleZip(
   hamlog: HamlogColumns = DEFAULT_HAMLOG_COLUMNS,
   hamlogZone: HamlogZone = 'jst',
   /** zip に入れる FLE ログ(`text`)の名前。省くと、ログから決める */
-  logName?: string
+  logName?: string,
+  potaFormat: PotaFormat = 'per_park'
 ): Promise<Uint8Array> {
   await ensureReady()
-  return wasmGenerateZip(text, now.getTime(), { hamlog, hamlogZone, logName })
+  return wasmGenerateZip(text, now.getTime(), { hamlog, hamlogZone, logName, potaFormat })
 }

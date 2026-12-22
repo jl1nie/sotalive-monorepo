@@ -39,6 +39,11 @@ const HAMLOG_ZONE_OPTIONS: { value: Settings['hamlogZone']; label: MessageKey; h
   { value: 'utc', label: 'settings.hamlogZone.utc', hint: 'settings.hamlogZone.utc.hint' },
 ]
 
+const POTA_FORMAT_OPTIONS: { value: Settings['potaFormat']; label: MessageKey; hint: MessageKey }[] = [
+  { value: 'per_park', label: 'settings.potaFormat.perPark', hint: 'settings.potaFormat.perPark.hint' },
+  { value: 'combined', label: 'settings.potaFormat.combined', hint: 'settings.potaFormat.combined.hint' },
+]
+
 const CONFIRM_OPTIONS: { key: 'writeBandMode' | 'writeRst'; label: MessageKey; hint: MessageKey }[] = [
   { key: 'writeRst', label: 'settings.confirm.rst', hint: 'settings.confirm.rst.hint' },
   { key: 'writeBandMode', label: 'settings.confirm.bandMode', hint: 'settings.confirm.bandMode.hint' },
@@ -270,6 +275,33 @@ export function SettingsDialog({ open, onClose, settings, onChange, sync }: Prop
                 value={opt.value}
                 checked={settings.hamlogZone === opt.value}
                 onChange={() => onChange({ hamlogZone: opt.value })}
+                className="mt-1 w-5 h-5 accent-primary-700"
+              />
+              <span>
+                <span className="block font-semibold">{t(opt.label)}</span>
+                <span className="block text-sm text-gray-700 dark:text-gray-300">{t(opt.hint)}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+
+        <fieldset className="space-y-2">
+          <legend className="label">{t('settings.potaFormat')}</legend>
+          {POTA_FORMAT_OPTIONS.map((opt) => (
+            <label
+              key={opt.value}
+              className={`flex items-start gap-3 p-3 min-h-14 rounded-xl border-2 cursor-pointer ${
+                settings.potaFormat === opt.value
+                  ? 'border-primary-700 bg-primary-50 dark:border-primary-400 dark:bg-gray-800'
+                  : 'border-gray-300 dark:border-gray-700'
+              }`}
+            >
+              <input
+                type="radio"
+                name="potaFormat"
+                value={opt.value}
+                checked={settings.potaFormat === opt.value}
+                onChange={() => onChange({ potaFormat: opt.value })}
                 className="mt-1 w-5 h-5 accent-primary-700"
               />
               <span>

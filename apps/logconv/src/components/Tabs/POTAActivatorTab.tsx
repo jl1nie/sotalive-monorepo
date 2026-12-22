@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useMemo } from 'react'
 import { Upload, Download, AlertCircle, ExternalLink, FileText, Loader2 } from 'lucide-react'
 import { usePrefsStore } from '@/stores/prefsStore'
 import { ConvertError, fetchWithTimeout, errorMessage, failureReasons, throwFailure, saveZip } from '@/lib/convert'
-import type { MyQTHOption, HisQTHOption } from '@/types/form'
+import type { MyQTHOption, HisQTHOption, PotaFormatOption } from '@/types/form'
 import type { LogConvCheckResponse } from '@/types/api'
 
 // Table column headers
@@ -37,6 +37,15 @@ const hisQthOptions: { value: HisQTHOption; label: string }[] = [
 ]
 
 // Reference validation regex
+const potaFormatOptions: { value: PotaFormatOption; label: string; hint: string }[] = [
+  { value: 'per_park', label: '公園ごと(従来)', hint: '公園ごとに別のファイル(MY_SIG_INFO)。2-fer なら公園の数だけ上げる' },
+  {
+    value: 'combined',
+    label: '1回の運用で1ファイル(新形式)',
+    hint: '2-fer の公園をまとめて1つのファイル(MY_POTA_REF・POTA_REF)。pota.app が 2026年11月から読む書き方',
+  },
+]
+
 const SOTA_REF = /^\w+\/\w+-\d{3}$/
 // 公園の番号は4桁か5桁(US-10995 など)
 const PARK_REF = /^\w+-\d{4,5}$/
@@ -63,11 +72,13 @@ export function POTAActivatorTab() {
     potaPark,
     myQTHPota,
     actQTHPota,
+    potaFormat,
     setPotaActivationCall,
     setPotaOperator,
     setPotaPark,
     setMyQTHPota,
     setActQTHPota,
+    setPotaFormat,
   } = usePrefsStore()
 
   const checkKey = useMemo(
@@ -79,8 +90,9 @@ export function POTAActivatorTab() {
         potaPark,
         myQTHPota,
         actQTHPota,
+        potaFormat,
       ]),
-    [file, potaActivationCall, potaOperator, potaPark, myQTHPota, actQTHPota]
+    [file, potaActivationCall, potaOperator, potaPark, myQTHPota, actQTHPota, potaFormat]
   )
   const checked = check?.key === checkKey ? check : null
   // 確認でエラーが出たログは、ADIF を生成できない
@@ -134,6 +146,7 @@ export function POTAActivatorTab() {
           Park: potaPark,
           POTAActivator: potaActivationCall.trim(),
           POTAOperator: potaOperator,
+          POTAFormat: potaFormat,
         })
       )
 
@@ -152,7 +165,7 @@ export function POTAActivatorTab() {
       setCheck({ key: checkKey, errors })
       return errors
     },
-    [checkKey, potaActivationCall, potaOperator, potaPark, myQTHPota, actQTHPota]
+    [checkKey, potaActivationCall, potaOperator, potaPark, myQTHPota, actQTHPota, potaFormat]
   )
 
   const errorsMessage = (errors: string[]) =>
@@ -218,6 +231,7 @@ export function POTAActivatorTab() {
           Park: potaPark,
           POTAActivator: potaActivationCall.trim(),
           POTAOperator: potaOperator,
+          POTAFormat: potaFormat,
         })
       )
 
@@ -239,7 +253,7 @@ export function POTAActivatorTab() {
     } finally {
       setConverting(false)
     }
-  }, [file, potaActivationCall, potaOperator, potaPark, myQTHPota, actQTHPota, checked, runCheck, validateForm])
+  }, [file, potaActivationCall, potaOperator, potaPark, myQTHPota, actQTHPota, potaFormat, checked, runCheck, validateForm])
 
   return (
     <div className="space-y-4">
@@ -323,6 +337,29 @@ export function POTAActivatorTab() {
                     className="mt-1"
                   />
                   <span className="text-sm">{option.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* POTA のファイルの書き方 */}
+          <div className="card p-4">
+            <h3 className="text-sm font-semibold mb-2">POTAのファイル</h3>
+            <div className="space-y-2">
+              {potaFormatOptions.map((option) => (
+                <label key={option.value} className="flex items-start gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="potaFormat"
+                    value={option.value}
+                    checked={potaFormat === option.value}
+                    onChange={(e) => setPotaFormat(e.target.value as PotaFormatOption)}
+                    className="mt-1"
+                  />
+                  <span className="text-sm">
+                    {option.label}
+                    <span className="block text-xs text-gray-500 dark:text-gray-400">{option.hint}</span>
+                  </span>
                 </label>
               ))}
             </div>
